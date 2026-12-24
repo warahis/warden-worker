@@ -1,0 +1,24 @@
+# Security headers for the web vault's static files.
+#
+# These files are served straight from Cloudflare static assets, without running
+# the Worker, so the Worker cannot add headers to them. The build copies this file to
+# public/web-vault/_headers. The policy follows the one Vaultwarden sends with the
+# same frontend (AppHeaders in its src/util.rs), without the parts for features this
+# project does not support (Duo).
+/*
+  Content-Security-Policy: default-src 'none'; font-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; media-src 'self'; object-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; child-src 'self'; frame-src 'self'; frame-ancestors 'self' chrome-extension://nngceckbapebfimnlniiiahkandclblb chrome-extension://jbkfoedolllekgbhcbcoahefnbanhhlh moz-extension://*; img-src 'self' data: https://haveibeenpwned.com; connect-src 'self' https://api.pwnedpasswords.com https://api.2fa.directory https://app.simplelogin.io/api/ https://app.addy.io/api/ https://api.fastmail.com/ https://api.forwardemail.net
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  X-Robots-Tag: noindex, nofollow
+  Strict-Transport-Security: max-age=31536000
+
+# Connector pages are opened inside Bitwarden clients, so they must stay frameable
+# (Vaultwarden and Bitwarden make the same exception).
+/*connector.html
+  ! Content-Security-Policy
+  ! X-Frame-Options
+
+/*connector
+  ! Content-Security-Policy
+  ! X-Frame-Options

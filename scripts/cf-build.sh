@@ -22,6 +22,7 @@
 # Build variables (Settings > Build > "Variables and Secrets"):
 #   D1_DATABASE_ID        (required)  production D1 database id (substituted into wrangler.toml)
 #   BW_WEB_VERSION        (optional)  bw_web_builds tag (default below); "latest" to track upstream
+#   BW_WEB_SHA256         (optional)  SHA-256 of that release's tarball; set it with BW_WEB_VERSION
 #   WORKER_BUILD_VERSION  (optional)  pinned worker-build (default below; match the `worker` dep in Cargo.toml)
 #   R2_NAME               (optional)  R2 bucket name; enables the ATTACHMENTS_BUCKET binding
 #
@@ -32,6 +33,7 @@ cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
 WORKER_BUILD_VERSION="${WORKER_BUILD_VERSION:-0.8.5}"
 BW_WEB_VERSION="${BW_WEB_VERSION:-v2026.6.4}"
+BW_WEB_SHA256="${BW_WEB_SHA256:-d47f16ed4e756c73c88143047281f8881f1a6fb680d9bf0dd24c8adae6799592}"
 
 step() { printf '\n\033[1m=== %s ===\033[0m\n' "$1"; }
 
@@ -77,6 +79,8 @@ if [ "${TAG}" = "latest" ]; then
 fi
 curl -fsSL -o "bw_web_${TAG}.tar.gz" \
   "https://github.com/dani-garcia/bw_web_builds/releases/download/${TAG}/bw_web_${TAG}.tar.gz"
+# Refuse a tarball that is not the one we pinned: the login page comes from it.
+echo "${BW_WEB_SHA256}  bw_web_${TAG}.tar.gz" | sha256sum --check --strict
 tar -xzf "bw_web_${TAG}.tar.gz" -C public/
 rm -f "bw_web_${TAG}.tar.gz"
 if [ ! -d public/web-vault ]; then
@@ -85,9 +89,10 @@ if [ ! -d public/web-vault ]; then
 fi
 # Drop source maps to satisfy Cloudflare's per-file static asset size limit.
 find public/web-vault -type f -name '*.map' -delete
-# Apply the lightweight UI override.
+# Apply the lightweight UI override and the security headers.
 mkdir -p public/web-vault/css/
 cp public/css/vaultwarden.css public/web-vault/css/
+cp public/_headers public/web-vault/_headers
 echo "Frontend ready in public/web-vault"
 
 # ---------------------------------------------------------------------------
