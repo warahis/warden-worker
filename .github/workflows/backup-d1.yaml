@@ -18,6 +18,8 @@ on:
                     - dev
 
 env:
+    # Same pin as push-cloudflare.yaml: this job holds a Cloudflare token and a full vault export
+    WRANGLER_VERSION: "4.82.1"
     BACKUP_RETENTION_DAYS: ${{ secrets.BACKUP_RETENTION_DAYS || 30 }}
 
 jobs:
@@ -37,11 +39,16 @@ jobs:
                   WEBDAV_URL: ${{ secrets.WEBDAV_URL }}
                   WEBDAV_USER: ${{ secrets.WEBDAV_USER }}
                   WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+                  BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
               run: |
+                  S3_READY=false
+                  WEBDAV_READY=false
+
                   # Check S3 backend
                   if [[ -n "$S3_ACCESS_KEY_ID" && -n "$S3_SECRET_ACCESS_KEY" && -n "$S3_BUCKET" && -n "$S3_REGION" ]]; then
                     echo "S3_ENABLED=true" >> $GITHUB_OUTPUT
                     echo "✅ S3 backend: enabled"
+                    S3_READY=true
                   else
                     echo "S3_ENABLED=false" >> $GITHUB_OUTPUT
                     echo "⚠️ S3 backend: disabled (missing credentials)"
@@ -51,9 +58,20 @@ jobs:
                   if [[ -n "$WEBDAV_URL" && -n "$WEBDAV_USER" && -n "$WEBDAV_PASSWORD" ]]; then
                     echo "WEBDAV_ENABLED=true" >> $GITHUB_OUTPUT
                     echo "✅ WebDAV backend: enabled"
+                    WEBDAV_READY=true
                   else
                     echo "WEBDAV_ENABLED=false" >> $GITHUB_OUTPUT
                     echo "⚠️ WebDAV backend: disabled (missing credentials)"
+                  fi
+
+                  if [[ "$S3_READY" != "true" && "$WEBDAV_READY" != "true" ]]; then
+                    echo "::error::No backup storage is configured, so nothing would be saved. Add the S3_* or WEBDAV_* secrets (docs/db-backup-recovery.md)."
+                    exit 1
+                  fi
+
+                  if [[ -z "$BACKUP_ENCRYPTION_KEY" ]]; then
+                    echo "::error::BACKUP_ENCRYPTION_KEY is not set. Refusing to upload an unencrypted copy of the vault database."
+                    exit 1
                   fi
 
             - name: Get current date
@@ -61,7 +79,7 @@ jobs:
               run: echo "date=$(date +'%Y-%m-%d_%H-%M-%S')" >> $GITHUB_OUTPUT
 
             - name: Install wrangler
-              run: npm install -g wrangler
+              run: npm install -g "wrangler@${WRANGLER_VERSION}"
 
             - name: Get D1 Database Name
               id: db_name
@@ -93,7 +111,7 @@ jobs:
                   echo "Backup compressed: backup.sql.gz"
                   ls -lh backup.sql.gz
 
-            - name: Encrypt backup (optional)
+            - name: Encrypt backup
               env:
                   BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
               run: |
@@ -231,11 +249,16 @@ jobs:
                   WEBDAV_URL: ${{ secrets.WEBDAV_URL }}
                   WEBDAV_USER: ${{ secrets.WEBDAV_USER }}
                   WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+                  BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
               run: |
+                  S3_READY=false
+                  WEBDAV_READY=false
+
                   # Check S3 backend
                   if [[ -n "$S3_ACCESS_KEY_ID" && -n "$S3_SECRET_ACCESS_KEY" && -n "$S3_BUCKET" && -n "$S3_REGION" ]]; then
                     echo "S3_ENABLED=true" >> $GITHUB_OUTPUT
                     echo "✅ S3 backend: enabled"
+                    S3_READY=true
                   else
                     echo "S3_ENABLED=false" >> $GITHUB_OUTPUT
                     echo "⚠️ S3 backend: disabled (missing credentials)"
@@ -245,9 +268,20 @@ jobs:
                   if [[ -n "$WEBDAV_URL" && -n "$WEBDAV_USER" && -n "$WEBDAV_PASSWORD" ]]; then
                     echo "WEBDAV_ENABLED=true" >> $GITHUB_OUTPUT
                     echo "✅ WebDAV backend: enabled"
+                    WEBDAV_READY=true
                   else
                     echo "WEBDAV_ENABLED=false" >> $GITHUB_OUTPUT
                     echo "⚠️ WebDAV backend: disabled (missing credentials)"
+                  fi
+
+                  if [[ "$S3_READY" != "true" && "$WEBDAV_READY" != "true" ]]; then
+                    echo "::error::No backup storage is configured, so nothing would be saved. Add the S3_* or WEBDAV_* secrets (docs/db-backup-recovery.md)."
+                    exit 1
+                  fi
+
+                  if [[ -z "$BACKUP_ENCRYPTION_KEY" ]]; then
+                    echo "::error::BACKUP_ENCRYPTION_KEY is not set. Refusing to upload an unencrypted copy of the vault database."
+                    exit 1
                   fi
 
             - name: Get current date
@@ -255,7 +289,7 @@ jobs:
               run: echo "date=$(date +'%Y-%m-%d_%H-%M-%S')" >> $GITHUB_OUTPUT
 
             - name: Install wrangler
-              run: npm install -g wrangler
+              run: npm install -g "wrangler@${WRANGLER_VERSION}"
 
             - name: Get D1 Database Name (Dev)
               id: db_name
@@ -286,7 +320,7 @@ jobs:
                   echo "Backup compressed: backup.sql.gz"
                   ls -lh backup.sql.gz
 
-            - name: Encrypt backup (optional)
+            - name: Encrypt backup
               env:
                   BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
               run: |

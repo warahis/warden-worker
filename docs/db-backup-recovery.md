@@ -13,7 +13,7 @@ This project includes a GitHub Action workflow that automatically exports your D
 > - **Manual trigger required for first run:** You must manually trigger the Action once (GitHub Actions → Backup D1 Database (S3/WebDAV) → Run workflow) before scheduled backups will run automatically.
 > - **Ensure your S3 bucket is set to private access** to prevent data leaks and avoid unnecessary public traffic costs.
 > - **⚠️ CRITICAL: Do NOT use R2 from the same Cloudflare account as your Worker** for backups. If your Cloudflare account gets suspended or banned, you will lose access to both your Worker and your backup storage, resulting in complete data loss. Always use a separate Cloudflare account or a different S3-compatible storage provider (AWS S3, Backblaze B2, MinIO, etc.) for backups to ensure redundancy and disaster recovery.
-> - **Destinations are opt-in:** Upload steps run only when the corresponding secrets are configured. If you configure neither S3 nor WebDAV, the workflow will still export/compress/encrypt the backup but will not upload it anywhere.
+> - **A destination and an encryption key are required:** the workflow fails, before exporting anything, when neither S3 nor WebDAV is configured or when `BACKUP_ENCRYPTION_KEY` is missing. A red run means that no backup was saved.
 
 ### Backup Destination Secrets
 
@@ -39,11 +39,11 @@ Add the following secrets to your GitHub repository (`Settings > Secrets and var
 | `WEBDAV_VENDOR` | no | WebDAV vendor for rclone (`nextcloud`, `owncloud`, or `other`). Defaults to `other` |
 | `WEBDAV_BASE_PATH` | no | Base path for backups on the remote. Defaults to `warden-worker` |
 
-#### Common (optional)
+#### Common
 
 | Secret | Required | Description |
 |--------|----------|-------------|
-| `BACKUP_ENCRYPTION_KEY` | no | Optional encryption passphrase. If set, backups will be encrypted with AES-256. **Strongly recommended** since the database contains unencrypted user metadata (emails, item counts) |
+| `BACKUP_ENCRYPTION_KEY` | yes | Encryption passphrase. Backups are encrypted with AES-256. Keep a copy outside the vault, because a backup cannot be opened without it. The database contains unencrypted user metadata (emails, item counts) |
 | `BACKUP_RETENTION_DAYS` | no | Number of days to keep backups. Defaults to 30 |
 
 > [!WARNING]
@@ -55,7 +55,7 @@ Add the following secrets to your GitHub repository (`Settings > Secrets and var
 * **Manual Trigger:** You can manually trigger a backup from the GitHub Actions tab
 * **Environment Selection:** When triggering manually, you can choose to backup either `production` or `dev` database
 * **Compression:** Backups are compressed using gzip to save storage space
-* **Optional Encryption:** If `BACKUP_ENCRYPTION_KEY` is set, backups are encrypted with AES-256-CBC (PBKDF2 key derivation, 100k iterations)
+* **Encryption:** Backups are encrypted with AES-256-CBC (PBKDF2 key derivation, 100k iterations)
 * **Automatic Cleanup:** Old backups older than 30 days are automatically deleted
 * **Destination-based uploads:** Upload steps run only when destination secrets are configured
 * **S3-Compatible:** Works with AWS S3, Cloudflare R2, MinIO, Backblaze B2, and any S3-compatible storage
@@ -66,7 +66,7 @@ Add the following secrets to your GitHub repository (`Settings > Secrets and var
 Backups are stored with the following structure:
 
 ```
-# Unencrypted backups
+# Unencrypted backups (made by earlier versions of the workflow)
 s3://your-bucket/warden-worker/production/vault1_prod_YYYY-MM-DD_HH-MM-SS.sql.gz
 
 # Encrypted backups (when BACKUP_ENCRYPTION_KEY is set)
