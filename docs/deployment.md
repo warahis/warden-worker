@@ -64,22 +64,25 @@ This page covers the available deployment paths. Pick the one that fits your wor
    ```bash
    # Default pinned version (override by exporting BW_WEB_VERSION)
    BW_WEB_VERSION="${BW_WEB_VERSION:-v2026.6.4}"
+   BW_WEB_SHA256="${BW_WEB_SHA256:-d47f16ed4e756c73c88143047281f8881f1a6fb680d9bf0dd24c8adae6799592}"
    if [ "${BW_WEB_VERSION}" = "latest" ]; then
      BW_WEB_VERSION="$(curl -s https://api.github.com/repos/dani-garcia/bw_web_builds/releases/latest | jq -r .tag_name)"
    fi
 
    # Download and extract
    wget "https://github.com/dani-garcia/bw_web_builds/releases/download/${BW_WEB_VERSION}/bw_web_${BW_WEB_VERSION}.tar.gz"
-   tar -xzf "bw_web_${BW_WEB_VERSION}.tar.gz" -C public/
+   echo "${BW_WEB_SHA256}  bw_web_${BW_WEB_VERSION}.tar.gz" | sha256sum --check --strict && \
+     tar -xzf "bw_web_${BW_WEB_VERSION}.tar.gz" -C public/
    rm "bw_web_${BW_WEB_VERSION}.tar.gz"
 
    # Remove large source maps to satisfy Cloudflare static asset per-file limits
    find public/web-vault -type f -name '*.map' -delete
    ```
 
-   **Optional:** Apply lightweight UI overrides to generate `public/web-vault/css/vaultwarden.css`:
+   Add the security headers, and optionally the lightweight UI overrides (`public/web-vault/css/vaultwarden.css`):
 
    ```bash
+   cp public/_headers public/web-vault/_headers
    mkdir -p public/web-vault/css/ && cp public/css/vaultwarden.css public/web-vault/css/
    ```
 
@@ -162,6 +165,7 @@ You can pin/override the bundled Web Vault (bw_web_builds) version via GitHub Ac
 |----------|------------|---------|---------|-------|
 | `BW_WEB_VERSION` | prod (`main/uat/release*`) | `v2026.6.4` | `v2026.6.4` | Set to `latest` to follow upstream latest release |
 | `BW_WEB_VERSION_DEV` | dev (`dev`) | `v2026.6.4` | `v2026.6.4` | Set to `latest` to follow upstream latest release |
+| `BW_WEB_SHA256` / `BW_WEB_SHA256_DEV` | prod / dev | hash of `v2026.6.4` | output of `sha256sum bw_web_<tag>.tar.gz` | Must match the chosen version, otherwise the build stops. With `latest`, it needs updating at every upstream release |
 
 #### Global Equivalent Domains
 
@@ -254,6 +258,7 @@ Because this is a Rust→WASM Worker (the Workers Builds image does not ship Rus
    |------|----------|-------------|
    | `D1_DATABASE_ID` | yes | Production D1 database id (substituted into `wrangler.toml`) |
    | `BW_WEB_VERSION` | no | `bw_web_builds` tag (default `v2026.6.4`); set `latest` to track upstream |
+   | `BW_WEB_SHA256` | no | SHA-256 of that tag's tarball (default: the `v2026.6.4` one); set it together with `BW_WEB_VERSION` |
    | `WRANGLER_VERSION` | no | Pinned wrangler (default `4.82.1`) |
    | `WORKER_BUILD_VERSION` | no | Pinned worker-build (default `0.8.5`; match the `worker` dep in `Cargo.toml`) |
    | `R2_NAME` | no | R2 bucket name; enables the `ATTACHMENTS_BUCKET` binding |

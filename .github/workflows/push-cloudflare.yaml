@@ -19,6 +19,9 @@ jobs:
       # - Set repository variable BW_WEB_VERSION (e.g. v2026.6.4) to override
       # - Set to "latest" to follow the latest bw_web_builds release
       BW_WEB_VERSION: ${{ vars.BW_WEB_VERSION || 'v2026.6.4' }}
+      # SHA-256 of that release's tarball. The login page comes from this file, so the build
+      # stops if it differs. When overriding the version, set BW_WEB_SHA256 to match.
+      BW_WEB_SHA256: ${{ vars.BW_WEB_SHA256 || 'd47f16ed4e756c73c88143047281f8881f1a6fb680d9bf0dd24c8adae6799592' }}
 
       # Required for wrangler
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -78,6 +81,9 @@ jobs:
           # Download the web vault release
           wget -q "https://github.com/dani-garcia/bw_web_builds/releases/download/${TAG}/bw_web_${TAG}.tar.gz"
 
+          # Refuse a tarball that is not the one we pinned
+          echo "${BW_WEB_SHA256}  bw_web_${TAG}.tar.gz" | sha256sum --check --strict
+
           # Extract to public/web-vault
           tar -xzf "bw_web_${TAG}.tar.gz" -C public/
 
@@ -97,9 +103,10 @@ jobs:
           echo "✅ Frontend files extracted to ./public/web-vault"
           ls -la public/web-vault/ | head -20
 
-      - name: Apply web vault overrides (vaultwarden.css)
+      - name: Apply web vault overrides (vaultwarden.css, security headers)
         run: |
           mkdir -p public/web-vault/css/ && cp public/css/vaultwarden.css public/web-vault/css/
+          cp public/_headers public/web-vault/_headers
 
       - name: Replace D1_DATABASE_ID in wrangler.toml
         run: sed -i "s/\${D1_DATABASE_ID}/${{ secrets.D1_DATABASE_ID }}/g" wrangler.toml
